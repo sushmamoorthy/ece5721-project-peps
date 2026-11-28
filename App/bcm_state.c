@@ -212,11 +212,12 @@ void BCM_OnTimerTick(void)
  * @brief Process connection/proximity input and run BCM state machine.
  * @details Real mode: BLE_UART_ProcessRx() reads actual UART events.
  * Demo mode: SW1 toggles near/far; SW2 disconnects. A close connection
- * unlocks; walking away locks after two seconds; disconnect locks as soon
+ * unlocks; walking away locks after BCM_DISCONNECT_TIMEOUT_MS; disconnect locks as soon
  * as the switch event passes its 30 ms debounce interval.
  */
 void BCM_ProcessState(uint32_t nowMs)
 {
+    SystemState_t previous_state = current_state;
     bool connected;
     bool near;
 
@@ -246,16 +247,21 @@ void BCM_ProcessState(uint32_t nowMs)
 
     case STATE_UNLOCKED:
         if (!connected) {
-            BCM_Lock(); /* Explicit disconnect: no 2-second wait. */
+            BCM_Lock(); /* Explicit disconnect: no walk-away wait. */
         } else if (near) {
             disconnect_timer_ms = BCM_DISCONNECT_TIMEOUT_MS;
         } else if (disconnect_timer_ms == 0U) {
-            BCM_Lock(); /* Out of range for 2 seconds. */
+            BCM_Lock(); /* Out of range for BCM_DISCONNECT_TIMEOUT_MS. */
         }
         break;
 
     default:
         BCM_Lock();
         break;
+    }
+
+    /* A state change moves the servo; pause BLE polling until it settles. */
+    if (current_state != previous_state) {
+        Bluefruit_DeferPoll(nowMs, BCM_SERVO_SETTLE_MS);
     }
 }

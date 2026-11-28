@@ -7,10 +7,10 @@
 #include "driverlib/pin_map.h"
 #include "driverlib/sysctl.h"
 
-#include <TM4C123.h>
+//#include <TM4C123.h>
 
 #include "can_driver.h"
-
+extern uint32_t SystemCoreClock;
 extern void SystemCoreClockUpdate(void);
 
 #define CAN_BCM_STATUS_ID       0x200U

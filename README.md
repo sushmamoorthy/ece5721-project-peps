@@ -46,8 +46,8 @@ For wiring and system diagrams, see:
 - **Compiler:** ArmClang V6.24
 - **Board support:** Keil TM4C_DFP 1.1.0
 - **CMSIS:** ARM CMSIS 6.3.0
-- **Peripheral library:** TivaWare/TivaWare C Series 2.1.4.178
-- **Project include path:** `Tools\TivaWare\SW-TM4C\TivaWare_C_Series-2.1.4.178\`
+- **Peripheral library:** TivaWare C Series 2.2.0.295
+- **Project include path:** `..\..\..\..\..\ti\TivaWare_C_Series-2.2.0.295\` (resolves to `C:\ti\TivaWare_C_Series-2.2.0.295\` in this workspace)
 - **Target:** TM4C123GH6PM / `Target_1`
 - **Debug UART:** UART0 on PA0/PA1, 115200 baud, 8-N-1
 

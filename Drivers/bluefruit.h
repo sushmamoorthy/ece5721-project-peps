@@ -65,4 +65,9 @@ bool Bluefruit_IsNear(uint32_t nowMs);
  */
 bool Bluefruit_GetRSSI(int32_t *rssiDbm, uint32_t *sampleTimeMs);
 
+/** @brief Delay the next RSSI poll, e.g. while the servo is moving.
+ *  @param nowMs Current application time in milliseconds.
+ *  @param holdMs Hold-off duration in milliseconds. */
+void Bluefruit_DeferPoll(uint32_t nowMs, uint32_t holdMs);
+
 #endif // BLUEFRUIT_H
