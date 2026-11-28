@@ -15,7 +15,7 @@ static int16_t current_rssi = -100;
 static bool device_connected = false;
 static bool proximity_detected = false;
 
-static void BLE_ProcessRxChar(uint8_t rx_char)
+static void __attribute__((unused)) BLE_ProcessRxChar(uint8_t rx_char)
 {
     /*
      * TODO: assemble the Bluefruit UART response from buffered characters.
@@ -27,7 +27,7 @@ static void BLE_ProcessRxChar(uint8_t rx_char)
     (void)rx_char;
 }
 
-static void BLE_UpdateRSSI(int16_t rssi_dbm)
+static void __attribute__((unused)) BLE_UpdateRSSI(int16_t rssi_dbm)
 {
     current_rssi = rssi_dbm;
 

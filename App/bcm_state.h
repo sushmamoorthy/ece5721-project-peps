@@ -15,7 +15,11 @@
 #define BCM_DEMO_MODE                 0U
 
 /* Timeout and demonstration assumptions. */
-#define BCM_DISCONNECT_TIMEOUT_MS    2000U
+#define BCM_DISCONNECT_TIMEOUT_MS    1000U
+
+/* Time the SG92R needs to complete a 90-degree move; BLE polling pauses
+ * for this long after each lock/unlock to avoid servo-induced UART errors. */
+#define BCM_SERVO_SETTLE_MS          500U
 #define BCM_BUTTON_DEBOUNCE_MS       15U
 #define BCM_DEMO_NEAR_CONFIRM_MS     300U
 #define BCM_DEMO_NEAR_RSSI_DBM       (-55)
