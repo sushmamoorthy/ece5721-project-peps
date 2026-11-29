@@ -12,10 +12,10 @@
 #include <stdint.h>
 
 /* Change this ONE setting to switch between simulated and real BLE. */
-#define BCM_DEMO_MODE                 0U
+#define BCM_DEMO_MODE                0U
 
 /* Timeout and demonstration assumptions. */
-#define BCM_DISCONNECT_TIMEOUT_MS    1000U
+#define BCM_DISCONNECT_TIMEOUT_MS    0U
 
 /* Time the SG92R needs to complete a 90-degree move; BLE polling pauses
  * for this long after each lock/unlock to avoid servo-induced UART errors. */

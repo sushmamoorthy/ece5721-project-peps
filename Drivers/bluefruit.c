@@ -14,6 +14,7 @@
 	#include "driverlib/uart.h"
 	#include "ble_uart.h"
 	#include "bluefruit.h"
+	#include "../App/timing_test.h"
 
 	/* Maximum response storage, including the terminating '\0' character. */
 	#define BLUEFRUIT_LINE_CAPACITY 64U
@@ -720,6 +721,7 @@
 									proximityNear = true;
 									currentStatus = BLUEFRUIT_STATUS_NEAR;
 									nearSampleCount = 0;
+									TimingTest_Start(TIMING_EVENT_NEAR, lastSampleTimeMs); // Testing 
 									Debug_TX_String("[PROX] Phone Near; door UnLocked\r\n");
 							}
 					}
@@ -744,6 +746,7 @@
 									proximityNear = false;
 									currentStatus = BLUEFRUIT_STATUS_FAR;
 									farSampleCount = 0;
+									TimingTest_Start(TIMING_EVENT_FAR, lastSampleTimeMs); // Testing
 									Debug_TX_String("[PROX] Phone Far; door Locked\r\n");
 							}
 					}
@@ -757,6 +760,10 @@
 	/** @brief Invalidate the sample and clear proximity qualification. */
 	static void Bluefruit_InvalidateProximity(void)
 	{
+			if (proximityNear)
+     {
+					TimingTest_Start(TIMING_EVENT_LOSS, lastSampleTimeMs); // Testing
+			}
 			sampleValid = false;
 			currentStatus = BLUEFRUIT_STATUS_UNKNOWN;
 			nearSampleCount = 0;
