@@ -4,6 +4,10 @@
  * Date: 11/04/2026
  *
  * Description: Provides the Bluefruit protocol monitoring interface.
+ * References: Adafruit Bluefruit LE UART module documentation; 
+ * 		       https://github.com/adafruit/Adafruit_BluefruitLE_nRF51/blob/master/Adafruit_BluefruitLE_UART.cpp;
+ *             https://learn.adafruit.com/introducing-the-adafruit-bluefruit-le-uart-friend/standard-at;
+ * 
  */
 
 #ifndef BLUEFRUIT_H
