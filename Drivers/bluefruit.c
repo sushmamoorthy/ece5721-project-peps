@@ -4,7 +4,10 @@
 	 * Date: 11/04/2026
 	 *
 	 * Description: Provides functions and definitions for BLUEFRUIT Module.
-	 *
+	 * References: Adafruit Bluefruit LE UART module documentation; 
+	 * 		   	https://github.com/adafruit/Adafruit_BluefruitLE_nRF51/blob/master/Adafruit_BluefruitLE_UART.cpp;
+	 *         	https://learn.adafruit.com/introducing-the-adafruit-bluefruit-le-uart-friend/standard-at;
+	 * 
 	 */
 	#include <stdint.h>
 	#include <stdbool.h>
@@ -152,7 +155,8 @@
 	static void Bluefruit_ServiceRecovery(uint32_t nowMs);
 
 	/** @brief Service the transaction timeout, TX, and at most one RX byte.
-	 *  @param nowMs Current application time in milliseconds. */
+	 *  @param nowMs Current application time in milliseconds. 
+	 *  @source: original implementation; based on Adafruit documentation */
 	void Bluefruit_Monitor(uint32_t nowMs)
 	{
 			uint8_t byte;
@@ -280,7 +284,8 @@
 	}
 
 	/** @brief Expire stale samples and schedule RSSI requests when idle.
-	 *  @param nowMs Current application time in milliseconds. */
+	 *  @param nowMs Current application time in milliseconds. 
+	 *  @source: original implementation; based on Adafruit documentation */
 	void Bluefruit_Poll(uint32_t nowMs)
 	{
 			if (sampleValid && (uint32_t)(nowMs - lastSampleTimeMs) >= RSSI_FRESHNESS_MS)
@@ -327,7 +332,8 @@
 
 	/** @brief Start an RSSI transaction if the service and receive path are idle.
 	 *  @param nowMs Current application time in milliseconds.
-	 *  @return true if started; the result arrives asynchronously. */
+	 *  @return true if started; the result arrives asynchronously. 
+	 *  @source: Adafruit documentation. */
 	bool Bluefruit_RequestRSSI(uint32_t nowMs)
 	{
 			if (serviceState != BLUEFRUIT_DATA_IDLE)
@@ -364,6 +370,7 @@
 	 * @param nowMs Current application time in milliseconds.
 	 * @return The confirmed status, UNKNOWN if it is unavailable or stale,
 	 *         or FAULT if the Bluefruit service has failed.
+	 * @source: original implementation; based on Adafruit documentation for mode switching.
 	 *
 	 * A normal transaction retains the previous status while it is fresh.
 	 */
@@ -405,6 +412,7 @@
 	 * @param nowMs Current time in milliseconds.
 	 * @return true when the qualified near result is fresh and the service
 	 *         has not faulted; otherwise false.
+	 * @source: original implementation
 	 *
 	 * A normal AT transaction does not immediately clear a fresh result.
 	 */
@@ -438,7 +446,8 @@
 
 	/** @brief Interpret a complete line according to the current transaction phase.
 	 *  @param text Null-terminated response line.
-	 *  @param nowMs Current application time in milliseconds. */
+	 *  @param nowMs Current application time in milliseconds. 
+	 *  @source: original implementation; based on Adafruit documentation*/
 	static void Bluefruit_ProcessLine(const char *text, uint32_t nowMs)
 	{
 			if (serviceState == BLUEFRUIT_DATA_IDLE || serviceState == BLUEFRUIT_RECOVER ||
@@ -640,7 +649,8 @@
 	}
 
 	/** @brief Request data mode and start its response timeout.
-	 *  @param nowMs Current application time in milliseconds. */
+	 *  @param nowMs Current application time in milliseconds. 
+	 *  @source: adafruit documentation. */
 	static void Bluefruit_RestoreDataMode(uint32_t nowMs)
 	{
 			modeReported = false;
@@ -654,7 +664,8 @@
 	/** @brief Parse zero or a negative RSSI in the range -1 to -127.
 	 *  @param text Null-terminated response line.
 	 *  @param value Output for the parsed value.
-	 *  @return true if the line was accepted. */
+	 *  @return true if the line was accepted. 
+	 *  @source: original implementation.  */
 	static bool Bluefruit_ParseRSSI(const char *text, int32_t *value)
 	{
 			uint32_t magnitude = 0;
@@ -695,7 +706,8 @@
 	}
 
 	/** @brief Apply near and far thresholds to the latest fresh sample.
-	 *  @param nowMs Current application time in milliseconds. */
+	 *  @param nowMs Current application time in milliseconds. 
+	 *  @source: original implementation. */
 	static void Bluefruit_QualifySample(uint32_t nowMs)
 	{
 			if (!sampleValid || (uint32_t)(nowMs - lastSampleTimeMs) >= RSSI_FRESHNESS_MS)
@@ -820,7 +832,8 @@
 	 *
 	 *  The last fresh sample is kept rather than invalidated: RSSI_FRESHNESS_MS
 	 *  still expires it, so a brief glitch does not close the mirrors, while a
-	 *  longer outage still locks through the stale-sample path. */
+	 *  longer outage still locks through the stale-sample path. 
+	 *  @source: original implementation*/
 	static void Bluefruit_Fail(const char *reason)
 	{
 			serviceState = BLUEFRUIT_RECOVER;

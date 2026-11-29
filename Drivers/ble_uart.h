@@ -1,3 +1,13 @@
+/**
+ * FileName: ble_uart.h
+ * Author: Mrunalini Desai
+ * Date: 11/04/2026
+ *
+ * Description: Header file for UART communication with the Bluefruit module.
+ * References: [Texas Instruments TivaWare C API guide];
+ *             [Texas Instruments TM4C123GH6PM data sheet]
+ */
+
 #ifndef BLE_UART_H
 #define BLE_UART_H
 

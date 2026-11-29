@@ -1,3 +1,13 @@
+/**
+ * FileName: ble_uart.c
+ * Author: Mrunalini Desai
+ * Date: 11/04/2026
+ * 
+ * Description: Provides functions for UART communication with the Bluefruit module.
+ * References: [Texas Instruments TivaWare C API guide];
+ *             [Texas Instruments TM4C123GH6PM data sheet]
+ */
+
 #include "ble_uart.h"
 
 #include "inc/hw_memmap.h"
