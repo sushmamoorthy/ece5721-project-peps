@@ -65,6 +65,10 @@ Demo videos taken until Milestone 2:
 - [CAN demo video] (https://drive.google.com/file/d/1zQXVMlC1f_SCCExTEJCU-SsuCUKhtQFx/view?usp=sharing)
                    (https://drive.google.com/file/d/1epMnrLED0H3RvSHkOQ4uojeEFwHxvPtR/view?usp=sharing)
 
+## Testing
+
+- [R1-R3 requirement verification videos - 20 recorded runs](https://drive.google.com/drive/folders/1lkP8CfcyIgWm05ANEQMH6_9aJzRgd2tH?usp=sharing)
+
 ## Implemented system flow
 
 ```
