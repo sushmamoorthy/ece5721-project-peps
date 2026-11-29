@@ -65,6 +65,63 @@ Demo videos taken until Milestone 2:
 - [CAN demo video] (https://drive.google.com/file/d/1zQXVMlC1f_SCCExTEJCU-SsuCUKhtQFx/view?usp=sharing)
                    (https://drive.google.com/file/d/1epMnrLED0H3RvSHkOQ4uojeEFwHxvPtR/view?usp=sharing)
 
+## 🧪 Testing and Requirement Verification
+
+**Tested by:** Mrunalini Desai
+
+**Test evidence:** [R1-R3 requirement verification videos - 20 recorded runs](https://drive.google.com/drive/folders/1lkP8CfcyIgWm05ANEQMH6_9aJzRgd2tH?usp=sharing)
+
+R1-R3 timing was checked with software timestamps captured from the 1 ms
+SysTick timer. Results were read in the Keil uVision Watch window while the
+firmware was running, with no breakpoints. The Google Drive folder contains the
+video recordings of the 20 requirement verification runs.
+
+### Timing results captured in Keil
+
+| Event | Captured runs | Worst sample-to-CAN latency | Worst output reaction | Notes |
+|---|---:|---:|---:|---|
+| NEAR / unlock | 3 | 19 ms | 2 ms | Timed from the 3rd qualifying RSSI sample |
+| FAR / lock | 2 | 1017 ms | 1000 ms | Includes the earlier 1000 ms walk-away delay |
+| LOSS / lock | 1 | 552 ms | 2 ms | Timed from the last good RSSI sample |
+
+Latency calculations:
+
+| Metric | Calculation |
+|---|---|
+| `detect_delay_ms` | `detected_ms - origin_ms` |
+| `led_latency_ms` | `led_done_ms - origin_ms` |
+| `pwm_latency_ms` | `pwm_done_ms - origin_ms` |
+| `can_latency_ms` | `can_queued_ms - origin_ms` |
+| `react_ms` | `can_queued_ms - detected_ms` |
+
+The table summarizes the Keil timestamp captures recorded in the workbook.
+Per-run timing values for all 20 videos should be added to the workbook if
+they are used for final pass/fail reporting.
+
+The FAR result above was captured with the earlier 1000 ms walk-away delay.
+The current firmware sets `BCM_DISCONNECT_TIMEOUT_MS` to `0U`; rerun FAR
+timing to report the current FAR latency.
+
+Measurement limits:
+
+- Timer resolution is 1 ms.
+- NEAR/FAR timing starts at the 3rd qualifying RSSI sample, not physical phone
+  movement.
+- PWM time is when the servo command is applied, not when the servo reaches
+  its final position.
+- CAN time is when the frame is queued, not confirmed reception on the bus.
+
+### Test files
+
+| File | Purpose |
+|---|---|
+| [doc/test/R1_R3_Timing_Test_Results.xlsx](/doc/test/R1_R3_Timing_Test_Results.xlsx) | Keil timing values, calculations, and summary |
+| [doc/Revised_ECE5721_BLEKey_AdaptiveBCM.pdf](/doc/Revised_ECE5721_BLEKey_AdaptiveBCM.pdf) | R1-R4 requirements and verification criteria |
+| [App/timing_test.h](/App/timing_test.h) | Timing event, result, and statistics definitions |
+| [App/main.c](/App/main.c) | Timestamp and statistics functions |
+| [Drivers/bluefruit.c](/Drivers/bluefruit.c) | Starts NEAR, FAR, and LOSS measurements |
+| [App/bcm_state.c](/App/bcm_state.c) | Records LED, PWM, and CAN output timestamps |
+
 ## Implemented system flow
 
 ```
@@ -105,9 +162,9 @@ The BCM has two states:
 | Unlocked | Unfolded | Off | On | `01 01` |
 
 The default state is locked. The vehicle unlocks when a valid near result is
-confirmed. An explicit disconnect locks immediately. When the status changes
-from near to far, the state remains unlocked for a 2-second walk-away timeout
-before it locks.
+confirmed. An explicit disconnect locks immediately. With the current
+`BCM_DISCONNECT_TIMEOUT_MS = 0U` setting, a confirmed FAR result also locks
+without an additional walk-away delay.
 
 In demo mode:
 
@@ -195,7 +252,8 @@ mechanical linkage.
 
 - `App/main.c` initializes hardware and runs the application super-loop.
 - `App/bcm_state.c/.h` implement the locked/unlocked state machine, demo
-  switches, 2-second timeout, LEDs, servo, and CAN outputs.
+  switches, walk-away timeout, LEDs, servo, and CAN outputs.
+- `App/timing_test.h` defines the R1-R3 software timing instrumentation.
 - `Drivers/can_driver.c/.h` initialize CAN0 and transmit BCM status frames.
 - `Drivers/bluefruit.c/.h` implement Bluefruit AT/RSSI polling and near/far
   classification.
@@ -253,8 +311,8 @@ generate or replace the embedded firmware. This README update was based on:
 - the hardware datasheets already stored in `doc/datasheets/`.
 
 Our intellectual contribution is the modular integration
-design and project-specific implementation: the BCM state machine and 2-second
-timeout, demo switch debouncing, lock/mirror/LED/CAN state mapping, CAN frame
+design and project-specific implementation: the BCM state machine and
+walk-away timeout, demo switch debouncing, lock/mirror/LED/CAN state mapping, CAN frame
 format, SG90 PWM setup, Bluefruit polling/classification, and the hardware
 pin/interface decisions reflected in [App/bcm_state.c](/App/bcm_state.c),
 [Drivers/can_driver.c](/Drivers/can_driver.c),
