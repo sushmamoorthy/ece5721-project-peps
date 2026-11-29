@@ -16,6 +16,7 @@
 #include "../Drivers/can_driver.h"
 #include "../Drivers/gpio_leds.h"
 #include "../Drivers/pwm_servo.h"
+#include "timing_test.h"
 
 static SystemState_t current_state = STATE_LOCKED;
 static volatile uint32_t disconnect_timer_ms = 0U;
@@ -125,9 +126,25 @@ static void BCM_DemoPollInputs(void)
  */
 static void BCM_ApplyStateOutputs(bool unlocked)
 {
+    /* Decide before acting, so a lock/unlock is only credited to a
+    * measurement that expects that same output state. */
+    bool measuring = TimingTest_IsPendingFor(unlocked);
+    uint32_t ledMs;
+    uint32_t pwmMs;
+    uint32_t canMs;
+
     GPIO_SetLEDs(!unlocked, unlocked);
+    ledMs = TimingTest_NowMs();
+
     PWM_SetMirrorPosition(unlocked);
+    pwmMs = TimingTest_NowMs();
+
     CAN_SendBCMStatus((uint8_t)unlocked, (uint8_t)unlocked);
+    canMs = TimingTest_NowMs();
+
+    if (measuring) {
+        TimingTest_Finish(ledMs, pwmMs, canMs);
+    }
 }
 
 /** @brief Change state only if it differs from the previous state. */
