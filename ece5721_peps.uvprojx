@@ -399,11 +399,6 @@
               <FileType>5</FileType>
               <FilePath>.\App\bcm_state.h</FilePath>
             </File>
-            <File>
-              <FileName>timing_test.h</FileName>
-              <FileType>5</FileType>
-              <FilePath>.\App\timing_test.h</FilePath>
-            </File>
           </Files>
         </Group>
         <Group>
