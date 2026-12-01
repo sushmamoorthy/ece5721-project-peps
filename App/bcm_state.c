@@ -1,16 +1,24 @@
 /**
  * @file bcm_state.c
  * @brief PEPS Body Control Module (BCM) locked/unlocked state machine.
+ * Co-Authored: Sushma Moorthy, Mrunalini Desai, Subashree Anandhavel
  *
- * The BCM does not measure radio signal strength itself. In real-BLE mode it
- * reads the Bluetooth UART driver's connection/proximity status. In demo mode
- * it simulates those inputs with onboard SW1 and SW2. The resulting state
- * drives the separate PWM servo, onboard LEDs, and CAN status interface.
+ * The BCM reads the Bluetooth UART driver's connection/proximity status
+ * and drives the PWM servo, onboard LEDs, and CAN status interface.
+ * Final integration: remove inactive switch simulation and add UART0
+ * state messages; original real-BLE control logic is retained.
  *
  * SysTick in the team's UNCHANGED App/main.c calls BCM_OnTimerTick() at 1 ms.
+ * R1 measurement technical references (verification purpose):
+ * Arm Cortex-M4 Technical Reference Manual, DWT register summary:
+ * https://documentation-service.arm.com/static/5f19da2a20b7cf4bc524d99a
+ * Arm CMSIS-Core Cortex-M4 header, DWT and CoreDebug definitions:
+ * https://github.com/ARM-software/CMSIS_5/blob/develop/CMSIS/Core/Include/core_cm4.h
  */
 #include "bcm_state.h"
 #include <stdbool.h>
+#include "inc/hw_memmap.h"
+#include "driverlib/uart.h"
 
 #include "../Drivers/bluefruit.h"
 #include "../Drivers/can_driver.h"
@@ -20,114 +28,73 @@
 static SystemState_t current_state = STATE_LOCKED;
 static volatile uint32_t disconnect_timer_ms = 0U;
 
-#if BCM_DEMO_MODE
-/* Demo clock supplied by the existing 1 ms SysTick interrupt. */
-static volatile uint32_t demo_time_ms = 0U;
+/* R1 instrumentation. ARM Cortex-M4 DWT register map. */
+extern uint32_t SystemCoreClock;
+#define R1_DEMCR   (*((volatile uint32_t *)0xE000EDFCUL))
+#define R1_CTRL    (*((volatile uint32_t *)0xE0001000UL))
+#define R1_CYCCNT  (*((volatile uint32_t *)0xE0001004UL))
+static bool r1_ready;
+static bool r1_startup = true;
 
-/* Keil Watch variables: count switch events and show the active decision.
- * Globals are deliberately volatile so they remain visible while debugging. */
-volatile uint32_t BCM_DemoSW1PressCount = 0U;
-volatile uint32_t BCM_DemoSW2PressCount = 0U;
-volatile int32_t BCM_DemoRSSI = BCM_DEMO_DISCONNECTED_DBM;
-volatile uint32_t BCM_DemoRemainingTimeoutMs = 0U;
-volatile uint32_t BCM_DemoState = (uint32_t)STATE_LOCKED;
-
-typedef struct {
-    bool candidate_pressed;  /* Instantaneous button level. */
-    bool stable_pressed;     /* Level after the debounce interval. */
-    uint32_t candidate_since_ms;
-} BCM_DemoButton_t;
-
-static BCM_DemoButton_t demo_sw1;
-static BCM_DemoButton_t demo_sw2;
-static bool demo_connected = false;
-static bool demo_proximity_confirmed = false;
-static int16_t demo_rssi_dbm = BCM_DEMO_DISCONNECTED_DBM;
-static uint32_t demo_near_started_ms = 0U;
-
-/**
- * @brief Report one event when the active-low button becomes stably pressed.
- * @param button Debounce state for one switch.
- * @param pressed Current button condition from GPIO (true = held down).
- * @param now Millisecond time read from SysTick-driven demo_time_ms.
- * @return true for a debounced press edge, false otherwise.
- */
-static bool BCM_DemoButtonPressEvent(BCM_DemoButton_t *button,
-                                      bool pressed, uint32_t now)
+static void R1_Log(const char *s)
 {
-    if (pressed != button->candidate_pressed) {
-        button->candidate_pressed = pressed;
-        button->candidate_since_ms = now;
+    while (*s) UARTCharPut(UART0_BASE, (unsigned char)*s++);
+}
+static void R1_U32(uint32_t value)
+{
+    char digits[10];
+    uint32_t n = 0U;
+    do { digits[n++] = (char)('0' + value % 10U); value /= 10U; } while (value);
+    while (n) UARTCharPut(UART0_BASE, (unsigned char)digits[--n]);
+}
+static void R1_Init(void)
+{
+    uint32_t start;
+    R1_DEMCR |= (1UL << 24);
+    R1_CYCCNT = 0U;
+    R1_CTRL |= 1U;
+    start = R1_CYCCNT;
+    r1_ready = false;
+    for (uint32_t i = 0U; i < 32U; ++i) {
+        if (R1_CYCCNT != start) { r1_ready = true; break; }
     }
-
-    if ((button->stable_pressed != button->candidate_pressed) &&
-        ((uint32_t)(now - button->candidate_since_ms) >= BCM_BUTTON_DEBOUNCE_MS)) {
-        button->stable_pressed = button->candidate_pressed;
-        return button->stable_pressed; /* Only the press edge creates an event. */
-    }
-    return false;
+    R1_Log(r1_ready ? "[R1] DWT enabled\r\n" : "[R1] DWT unavailable\r\n");
 }
 
-/**
- * @brief Convert SW1/SW2 presses into simulated Bluetooth input conditions.
- * @details SW1 toggles near/far. SW2 simulates an immediate disconnect.
- * 'Near' becomes qualified after BCM_DEMO_NEAR_CONFIRM_MS, simulating stable
- * multiple proximity measurements. No Bluetooth radio is used in this mode.
- */
-static void BCM_DemoPollInputs(void)
-{
-    const uint32_t now = demo_time_ms;
-    bool near_event;
-    bool disconnect_event;
 
-    near_event = BCM_DemoButtonPressEvent(&demo_sw1,
-                                          GPIO_IsSW1Pressed(), now);
-    disconnect_event = BCM_DemoButtonPressEvent(&demo_sw2,
-                                                GPIO_IsSW2Pressed(), now);
-
-    if (near_event) {
-        BCM_DemoSW1PressCount++;
-        if (demo_connected && (demo_rssi_dbm == BCM_DEMO_NEAR_RSSI_DBM)) {
-            /* SW1 second press: still connected, phone moves out of range. */
-            demo_rssi_dbm = BCM_DEMO_FAR_RSSI_DBM;
-            demo_proximity_confirmed = false;
-        } else {
-            /* SW1 first press, or press after disconnect: reconnect near. */
-            demo_connected = true;
-            demo_rssi_dbm = BCM_DEMO_NEAR_RSSI_DBM;
-            demo_near_started_ms = now;
-            demo_proximity_confirmed = false;
-        }
-    }
-
-    /* Disconnect takes priority if both switches are pressed together. */
-    if (disconnect_event) {
-        BCM_DemoSW2PressCount++;
-        demo_connected = false;
-        demo_rssi_dbm = BCM_DEMO_DISCONNECTED_DBM;
-        demo_proximity_confirmed = false;
-    }
-
-    if (demo_connected &&
-        (demo_rssi_dbm >= BCM_DEMO_THRESHOLD_DBM) &&
-        ((uint32_t)(now - demo_near_started_ms) >= BCM_DEMO_NEAR_CONFIRM_MS)) {
-        demo_proximity_confirmed = true;
-    }
-    BCM_DemoRSSI = (int32_t)demo_rssi_dbm;
-}
-#endif /* BCM_DEMO_MODE */
 
 /**
  * @brief Apply locked/unlocked actuator, indicator and CAN output values.
  * @param unlocked true = green/unfolded; false = red/folded.
  * @details CAN convention matches can_driver.h: 0=locked/folded,
- * 1=unlocked/unfolded. Note: CAN driver may still be a placeholder.
+ * 1=unlocked/unfolded.
  */
 static void BCM_ApplyStateOutputs(bool unlocked)
 {
+    uint32_t start = 0U;
+    uint32_t elapsed;
+    bool measured = !r1_startup && r1_ready &&
+        Bluefruit_TakeQualificationCycle(unlocked ? BLUEFRUIT_STATUS_NEAR :
+                                                    BLUEFRUIT_STATUS_FAR, &start);
     GPIO_SetLEDs(!unlocked, unlocked);
     PWM_SetMirrorPosition(unlocked);
     CAN_SendBCMStatus((uint8_t)unlocked, (uint8_t)unlocked);
+    elapsed = R1_CYCCNT - start;
+
+    /* UART status log: reports commands, not actuator feedback. */
+    const char *message = unlocked ?
+        "[BCM] DOOR UNLOCKED | LED GREEN | MIRROR UNFOLD CMD\r\n" :
+        "[BCM] DOOR LOCKED | LED RED | MIRROR FOLD CMD\r\n";
+    while (*message != '\0') {
+        UARTCharPut(UART0_BASE, (unsigned char)*message++);
+    }
+    if (measured) {
+        R1_Log(unlocked ? "[R1] NEAR cycles=" : "[R1] FAR cycles=");
+        R1_U32(elapsed);
+        R1_Log(" clock_hz="); R1_U32(SystemCoreClock);
+        R1_Log("\r\n");
+    }
+
 }
 
 /** @brief Change state only if it differs from the previous state. */
@@ -135,9 +102,6 @@ static void BCM_SetState(SystemState_t next_state)
 {
     if (next_state == current_state) { return; }
     current_state = next_state;
-#if BCM_DEMO_MODE
-    BCM_DemoState = (uint32_t)current_state;
-#endif
     BCM_ApplyStateOutputs(next_state == STATE_UNLOCKED);
 }
 
@@ -156,7 +120,7 @@ static void BCM_TryUnlock(void)
 }
 
 /**
- * @brief Initialize state, demo switches (if enabled), and locked outputs.
+ * @brief Initialize state and locked outputs.
  * @details Called by the existing main() after GPIO_LEDs_Init() and
  * PWM_Servo_Init(). On startup mirror is folded and LED is red.
  */
@@ -165,30 +129,11 @@ void BCM_Init(void)
     current_state = STATE_LOCKED;
     disconnect_timer_ms = 0U;
 
-#if BCM_DEMO_MODE
-    GPIO_DemoButtons_Init();
-    demo_time_ms = 0U;
-    BCM_DemoSW1PressCount = 0U;
-    BCM_DemoSW2PressCount = 0U;
-    BCM_DemoRSSI = BCM_DEMO_DISCONNECTED_DBM;
-    BCM_DemoRemainingTimeoutMs = 0U;
-    BCM_DemoState = (uint32_t)STATE_LOCKED;
-    demo_connected = false;
-    demo_proximity_confirmed = false;
-    demo_rssi_dbm = BCM_DEMO_DISCONNECTED_DBM;
-    demo_near_started_ms = 0U;
 
-    demo_sw1.candidate_pressed = GPIO_IsSW1Pressed();
-    demo_sw1.stable_pressed = demo_sw1.candidate_pressed;
-    demo_sw1.candidate_since_ms = 0U;
-    demo_sw2.candidate_pressed = GPIO_IsSW2Pressed();
-    demo_sw2.stable_pressed = demo_sw2.candidate_pressed;
-    demo_sw2.candidate_since_ms = 0U;
-#endif
-
-    GPIO_SetLEDs(true, false);
-    PWM_SetMirrorPosition(false);
-    CAN_SendBCMStatus(0U, 0U);
+    R1_Init();
+    r1_startup = true;
+    BCM_ApplyStateOutputs(false);
+    r1_startup = false;
 }
 
 /**
@@ -200,20 +145,12 @@ void BCM_OnTimerTick(void)
     if (disconnect_timer_ms > 0U) {
         disconnect_timer_ms--;
     }
-#if BCM_DEMO_MODE
-    BCM_DemoRemainingTimeoutMs = disconnect_timer_ms;
-#endif
-#if BCM_DEMO_MODE
-    demo_time_ms++;
-#endif
 }
 
 /**
  * @brief Process connection/proximity input and run BCM state machine.
- * @details Real mode: BLE_UART_ProcessRx() reads actual UART events.
- * Demo mode: SW1 toggles near/far; SW2 disconnects. A close connection
- * unlocks; walking away locks after BCM_DISCONNECT_TIMEOUT_MS; disconnect locks as soon
- * as the switch event passes its 30 ms debounce interval.
+ * @details A qualified near connection unlocks; walking away locks after
+ * BCM_DISCONNECT_TIMEOUT_MS; invalid or disconnected BLE locks immediately.
  */
 void BCM_ProcessState(uint32_t nowMs)
 {
@@ -221,12 +158,6 @@ void BCM_ProcessState(uint32_t nowMs)
     bool connected;
     bool near;
 
-#if BCM_DEMO_MODE
-    (void)nowMs;
-    BCM_DemoPollInputs();
-    connected = demo_connected;
-    near = connected && demo_proximity_confirmed;
-#else
     BluefruitStatus status = Bluefruit_GetStatus(nowMs);
 
     /*
@@ -236,7 +167,12 @@ void BCM_ProcessState(uint32_t nowMs)
     connected = (status == BLUEFRUIT_STATUS_NEAR ||
                  status == BLUEFRUIT_STATUS_FAR);
     near = (status == BLUEFRUIT_STATUS_NEAR);
-#endif
+    if (!connected) {
+        uint32_t unused;
+        (void)Bluefruit_TakeQualificationCycle(BLUEFRUIT_STATUS_NEAR, &unused);
+        (void)Bluefruit_TakeQualificationCycle(BLUEFRUIT_STATUS_FAR, &unused);
+    }
+
 
     switch (current_state) {
     case STATE_LOCKED:

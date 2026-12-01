@@ -1,8 +1,13 @@
 /*
- * PEPS Adaptive BCM - main entry point (draft version)
+ *  BLE Proximity-Based Vehicle Access and Adaptive BCM - main entry point
+ *
+ * Author: Sushma Padubidri Shubhakara Moorthy
+ * Co-Author: Mrunalini Desai
  *
  * SysTick keeps the 1 ms timeout counter. The main super-loop parses BLE
  * input and runs the FSM; UART interrupts only place received bytes in a buffer.
+ * States are communicated to other Modules(Can Analyser in our prototype)
+ * via Classic CAN.
  */
 
 #include <TM4C123.h>
@@ -84,7 +89,7 @@ static volatile uint32_t systemTimeMs = 0U;
 						Bluefruit_Monitor(nowMs);
 						Bluefruit_Poll(nowMs);
 
-						/* Demo mode still uses SW1 and SW2 for BCM decisions. */
+						/* BCM decisions use actual BLE proximity status. */
 						BCM_ProcessState(nowMs);
 			}
 	}

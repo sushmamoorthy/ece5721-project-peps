@@ -4,6 +4,9 @@
  *
  * TM4C123GH6PM: PB6 is M0PWM0 (PWM0 module, generator 0, output A).
  * PB6 can be reached on LaunchPad J2 pin 7.
+ * @source: Referenced lecture pwm implementation.
+ * TI TM4C123GH6PM data sheet (GPIO, system control): 
+ * https://www.ti.com/lit/ds/symlink/tm4c123gh6pm.pdf
  */
 #ifndef PWM_SERVO_H
 #define PWM_SERVO_H

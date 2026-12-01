@@ -4,6 +4,9 @@
  *
  * Power the SG90 from a suitable external regulated 5 V supply, and share
  * supply GND with the LaunchPad. Do not connect servo power to a GPIO pin.
+ * @source: Referenced lecture pwm implementation.
+ * TI TM4C123GH6PM data sheet (GPIO, system control): 
+ * https://www.ti.com/lit/ds/symlink/tm4c123gh6pm.pdf 
  */
 #include <TM4C123.h>  /* Keil device pack: SystemCoreClock. */
 #include "pwm_servo.h"

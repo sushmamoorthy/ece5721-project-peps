@@ -1,13 +1,22 @@
 	/* Final Project Files
 	 * Filename: bluefruit.c
 	 * Author: Mrunalini Desai
+	 * Co-Authored: Subashree Anandhavel
 	 * Date: 11/04/2026
 	 *
 	 * Description: Provides functions and definitions for BLUEFRUIT Module.
 	 * References: Adafruit Bluefruit LE UART module documentation; 
 	 * 		   	https://github.com/adafruit/Adafruit_BluefruitLE_nRF51/blob/master/Adafruit_BluefruitLE_UART.cpp;
 	 *         	https://learn.adafruit.com/introducing-the-adafruit-bluefruit-le-uart-friend/standard-at;
-	 * 
+	 *  Adafruit BLE Generic AT commands (RSSI): https://learn.adafruit.com/introducing-the-adafruit-bluefruit-le-uart-friend/ble-generic
+ 	 * Adafruit open-source library (protocol comparison): https://github.com/adafruit/Adafruit_BluefruitLE_nRF51
+ 	 * S. W. Smith, DSP Guide, Ch. 15, recursive moving average: https://www.dspguide.com/ch15/5.htm
+	 *
+	 * R1 measurement technical references (verification purpose):
+ 	 * Arm Cortex-M4 Technical Reference Manual, DWT register summary:
+	 * https://documentation-service.arm.com/static/5f19da2a20b7cf4bc524d99a
+ 	 * Arm CMSIS-Core Cortex-M4 header, DWT and CoreDebug definitions:
+ 	 * https://github.com/ARM-software/CMSIS_5/blob/develop/CMSIS/Core/Include/core_cm4.h
 	 */
 	#include <stdint.h>
 	#include <stdbool.h>
@@ -34,17 +43,19 @@
 	#define RSSI_FRESHNESS_MS 4000UL
 
 	/* A reading of -55 dBm or stronger counts toward entering NEAR. */
-	#define RSSI_NEAR_ENTER_DBM (-55)
+	#define RSSI_NEAR_ENTER_DBM (-48)
 
 	/* While NEAR, a reading of -65 dBm or weaker counts toward FAR. */
-	#define RSSI_NEAR_EXIT_DBM (-65)
+	#define RSSI_NEAR_EXIT_DBM (-54)
 
 	/* Consecutive qualifying samples required to enter NEAR. */
 	#define RSSI_NEAR_REQUIRED 3U
 
-	/* Consecutive qualifying samples required to leave NEAR for FAR. Three
+	/* Consecutive qualifying samples required to leave NEAR for FAR. Two
 	 * filters out short RSSI dips (hand or body blocking the phone antenna). */
-	#define RSSI_FAR_REQUIRED 3U
+	#define RSSI_FAR_REQUIRED 2U
+
+	#define RSSI_AVERAGE_WINDOW 3U
 
 	/* Set to 1 to print additional AT transaction and response traces. */
 	#define BLUEFRUIT_TRACE_ENABLED 0U
@@ -60,7 +71,7 @@
 	#define BLUEFRUIT_REPORT_AFTER_FAILURES 2U
 
 	/* Set to 1 to print the detailed UART state when an AT transaction times out. */
-	#define BLUEFRUIT_DIAG_ENABLED 0U
+	#define BLUEFRUIT_DIAG_ENABLED 1U
 
 	/*
 	 * AT transaction phases. These describe communication with the module;
@@ -114,9 +125,30 @@
 	static bool proximityNear = false;
 	static uint32_t nearSampleCount = 0;
 	static uint32_t farSampleCount = 0;
+	static int32_t rssiWindow[RSSI_AVERAGE_WINDOW];
+	static uint32_t rssiWindowCount = 0U;
+	static uint32_t rssiWindowIndex = 0U;
+	static int32_t rssiWindowSum = 0;
 
 	/* Last confirmed proximity or connection status. */
 	static BluefruitStatus currentStatus = BLUEFRUIT_STATUS_UNKNOWN;
+
+    /* R1 instrumentation: Cortex-M4 DWT cycle counter.
+     * Capture the instant the filtered RSSI qualifies a new state. */
+    #define R1_CYCCNT (*((volatile uint32_t *)0xE0001004UL))
+    static uint32_t qualificationCycle;
+    static BluefruitStatus qualificationStatus;
+    static bool qualificationPending;
+
+    bool Bluefruit_TakeQualificationCycle(BluefruitStatus expected, uint32_t *cycle)
+    {
+        if (!qualificationPending || qualificationStatus != expected || cycle == 0)
+            return false;
+        *cycle = qualificationCycle;
+        qualificationPending = false;
+        return true;
+    }
+
 
 
 	/* Prevents printing the same disconnected message on every poll. */
@@ -152,6 +184,8 @@
 	static void Bluefruit_Fail(const char *reason);
 	static void Bluefruit_Trace(const char *text);
 	static void Debug_TX_String(const char *text);
+	static void Debug_TX_U32(uint32_t value);
+	static void Debug_TX_I32(int32_t value);
 	static void Bluefruit_ServiceRecovery(uint32_t nowMs);
 
 	/** @brief Service the transaction timeout, TX, and at most one RX byte.
@@ -478,6 +512,7 @@
 				 if (strcmp(text, "OK") == 0 && modeResync)
 				 {
 						 modeResync = false;
+						 transactionStartedMs = nowMs;
 						 Debug_TX_String("[AT] Mode out of sync; toggling to command mode\r\n");
 						 Bluefruit_StartTX("+++\n");
 						 return;
@@ -489,7 +524,7 @@
 							return;
 					}
 
-					if (strcmp(text, "OK") == 0 && modeReported)
+					if (strcmp(text, "OK") == 0)
 					{
 							modeReported = false;
 							rssiReported = false;
@@ -570,7 +605,7 @@
 							return;
 					}
 
-					if (strcmp(text, "OK") == 0 && modeReported)
+					if (strcmp(text, "OK") == 0)
 					{
 							serviceState = BLUEFRUIT_DATA_IDLE;
 							modeReported = false;
@@ -710,66 +745,89 @@
 	 *  @source: original implementation. */
 	static void Bluefruit_QualifySample(uint32_t nowMs)
 	{
+        int32_t filteredRssi;
 			if (!sampleValid || (uint32_t)(nowMs - lastSampleTimeMs) >= RSSI_FRESHNESS_MS)
 			{
 					Bluefruit_InvalidateProximity();
 					return;
 			}
 
-			if (!proximityNear)
-			{
-					farSampleCount = 0;
+        /* Each accepted AT transaction contributes exactly one new sample. */
+        if (rssiWindowCount == RSSI_AVERAGE_WINDOW)
+            rssiWindowSum -= rssiWindow[rssiWindowIndex];
+        else
+            rssiWindowCount++;
+        rssiWindow[rssiWindowIndex] = lastRSSI;
+        rssiWindowSum += lastRSSI;
+        rssiWindowIndex = (rssiWindowIndex + 1U) % RSSI_AVERAGE_WINDOW;
+        filteredRssi = rssiWindowSum / (int32_t)rssiWindowCount;
 
-					if (lastRSSI >= RSSI_NEAR_ENTER_DBM)
-					{
-							if (nearSampleCount < RSSI_NEAR_REQUIRED)
-							{
-									nearSampleCount++;
-							}
-
-							if (nearSampleCount >= RSSI_NEAR_REQUIRED)
-							{
-									proximityNear = true;
-									currentStatus = BLUEFRUIT_STATUS_NEAR;
-									nearSampleCount = 0;
-									Debug_TX_String("[PROX] Phone Near; door UnLocked\r\n");
-							}
-					}
-					else
-					{
-							nearSampleCount = 0;
-					}
-			}
-			else
-			{
-					nearSampleCount = 0;
-
-					if (lastRSSI <= RSSI_NEAR_EXIT_DBM)
-					{
-							if (farSampleCount < RSSI_FAR_REQUIRED)
-							{
-									farSampleCount++;
-							}
-
-							if (farSampleCount >= RSSI_FAR_REQUIRED)
-							{
-									proximityNear = false;
-									currentStatus = BLUEFRUIT_STATUS_FAR;
-									farSampleCount = 0;
-									Debug_TX_String("[PROX] Phone Far; door Locked\r\n");
-							}
-					}
-					else
-					{
-							farSampleCount = 0;
-					}
-			}
-	}
+        /* Require a full window for an unlock; never reuse stale samples. */
+        if (rssiWindowCount == RSSI_AVERAGE_WINDOW)
+        {
+            if (!proximityNear)
+            {
+                farSampleCount = 0U;
+                /* Compare the sum to avoid integer rounding at thresholds. */
+                if (rssiWindowSum >= RSSI_NEAR_ENTER_DBM * (int32_t)RSSI_AVERAGE_WINDOW)
+                {
+                    if (++nearSampleCount >= RSSI_NEAR_REQUIRED)
+                    {
+                        proximityNear = true;
+                        currentStatus = BLUEFRUIT_STATUS_NEAR;
+                        qualificationCycle = R1_CYCCNT;
+                        qualificationStatus = BLUEFRUIT_STATUS_NEAR;
+                        qualificationPending = true;
+                        nearSampleCount = 0U;
+                        Debug_TX_String("[PROX] NEAR qualified\r\n");
+                    }
+                }
+                else nearSampleCount = 0U;
+            }
+            else
+            {
+                nearSampleCount = 0U;
+                if (rssiWindowSum <= RSSI_NEAR_EXIT_DBM * (int32_t)RSSI_AVERAGE_WINDOW)
+                {
+                    if (++farSampleCount >= RSSI_FAR_REQUIRED)
+                    {
+                        proximityNear = false;
+                        currentStatus = BLUEFRUIT_STATUS_FAR;
+                        qualificationCycle = R1_CYCCNT;
+                        qualificationStatus = BLUEFRUIT_STATUS_FAR;
+                        qualificationPending = true;
+                        farSampleCount = 0U;
+                        Debug_TX_String("[PROX] FAR qualified\r\n");
+                    }
+                }
+                else farSampleCount = 0U;
+            }
+        }
+        /* Small fixed-size decimal conversion avoids formatted-I/O stack use. */
+        Debug_TX_String("[RSSI] t=");
+        Debug_TX_U32(nowMs);
+        Debug_TX_String(" raw=");
+        Debug_TX_I32(lastRSSI);
+        Debug_TX_String(" avg=");
+        Debug_TX_I32(filteredRssi);
+        Debug_TX_String(" N=");
+        Debug_TX_U32(nearSampleCount);
+        Debug_TX_String(" F=");
+        Debug_TX_U32(farSampleCount);
+        Debug_TX_String(" state=");
+        Debug_TX_String(proximityNear ? "NEAR" :
+            (currentStatus == BLUEFRUIT_STATUS_FAR ? "FAR" : "WAIT"));
+        Debug_TX_String("\r\n");
+    }
 
 	/** @brief Invalidate the sample and clear proximity qualification. */
 	static void Bluefruit_InvalidateProximity(void)
 	{
+            qualificationPending = false;
 			sampleValid = false;
+            rssiWindowCount = 0U;
+            rssiWindowIndex = 0U;
+            rssiWindowSum = 0;
 			currentStatus = BLUEFRUIT_STATUS_UNKNOWN;
 			nearSampleCount = 0;
 			farSampleCount = 0;
@@ -842,6 +900,11 @@
 			modeReported = false;
 			modeResync = false;
 			recoveryTimerArmed = false;
+            rssiWindowCount = 0U;
+            rssiWindowIndex = 0U;
+            rssiWindowSum = 0;
+            nearSampleCount = 0U;
+            farSampleCount = 0U;
 
 			if (consecutiveFailures < BLUEFRUIT_MAX_CONSECUTIVE_FAILURES)
 			{
@@ -928,3 +991,27 @@
 					text++;
 			}
 	}
+
+    /* Diagnostic helpers: no printf library or heap allocation. */
+    static void Debug_TX_U32(uint32_t value)
+    {
+        char digits[10];
+        uint32_t n = 0U;
+        do {
+            digits[n++] = (char)('0' + value % 10U);
+            value /= 10U;
+        } while (value != 0U);
+        while (n != 0U) {
+            UARTCharPut(UART0_BASE, digits[--n]);
+        }
+    }
+
+    static void Debug_TX_I32(int32_t value)
+    {
+        if (value < 0) {
+            UARTCharPut(UART0_BASE, '-');
+            Debug_TX_U32(0U - (uint32_t)value);
+        } else {
+            Debug_TX_U32((uint32_t)value);
+        }
+    }

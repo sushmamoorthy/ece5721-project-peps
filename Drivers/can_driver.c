@@ -1,3 +1,13 @@
+/**
+ * FileName: can_driver.c
+ * Author: Sushma Padubidri Shubhakara Moorthy
+ * Date: 11/23/2026
+ * 
+ * Description: Provides functions for CAN communication.
+ * References: [Texas Instruments TivaWare C API guide for CAN/GPIO];
+ *             [Texas Instruments TM4C123GH6PM data sheet]
+ * @source: Referenced lecture CAN implementation.
+ */
 #include <stdbool.h>
 #include <stdint.h>
 
