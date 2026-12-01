@@ -46,14 +46,13 @@ For wiring and system diagrams, see:
 - **Compiler:** ArmClang V6.24
 - **Board support:** Keil TM4C_DFP 1.1.0
 - **CMSIS:** ARM CMSIS 6.3.0
-- **Peripheral library:** TivaWare C Series 2.2.0.295
-- **Project include path:** `..\..\..\..\..\ti\TivaWare_C_Series-2.2.0.295\` (resolves to `C:\ti\TivaWare_C_Series-2.2.0.295\` in this workspace)
+- **Peripheral library:** TivaWare/TivaWare C Series 2.1.4.178
+- **Project include path:** `Tools\TivaWare\SW-TM4C\TivaWare_C_Series-2.1.4.178\`
 - **Target:** TM4C123GH6PM / `Target_1`
 - **Debug UART:** UART0 on PA0/PA1, 115200 baud, 8-N-1
 
 Open `ece5721_peps.uvprojx` in Keil uVision and build `Target_1`. The project
 includes the TM4C123 startup/system files and TivaWare driver libraries.
-The firmware has a successful no-warning build recorded in `keil-build.log`.
 
 ## Demo videos
 
@@ -64,10 +63,6 @@ Demo videos taken until Milestone 2:
 - [BLE UART Milestone 2 demo video](https://drive.google.com/file/d/16wdreq3HgWIGX5PuflpKapD2RsStNHAp/view?usp=share_link)
 - [CAN demo video] (https://drive.google.com/file/d/1zQXVMlC1f_SCCExTEJCU-SsuCUKhtQFx/view?usp=sharing)
                    (https://drive.google.com/file/d/1epMnrLED0H3RvSHkOQ4uojeEFwHxvPtR/view?usp=sharing)
-
-## Testing & Verification
-
-- 20 Runs performed for Testing: [R1-R3 requirement verification videos - 20 recorded runs](https://drive.google.com/drive/folders/1lkP8CfcyIgWm05ANEQMH6_9aJzRgd2tH?usp=sharing)
 
 ## Implemented system flow
 
@@ -110,20 +105,8 @@ The BCM has two states:
 
 The default state is locked. The vehicle unlocks when a valid near result is
 confirmed. An explicit disconnect locks immediately. When the status changes
-from near to far, the state remains unlocked for a 2-second walk-away timeout
+from near to far, the state remains unlocked for a 1-second walk-away timeout
 before it locks.
-
-In demo mode:
-
-- `SW1` (PF4) toggles the simulated phone between near and far.
-- Near must remain stable for 300 ms before the unlock decision.
-- `SW2` (PF0) simulates immediate disconnect.
-- Both inputs use active-low GPIO and 15 ms debouncing.
-
-Set `BCM_DEMO_MODE` to `0U` to use the implemented Bluefruit RSSI classifier
-instead. Live BLE UART/RSSI work has its own UART1 diagnostic and polling
-implementation, but `Drivers/ble_uart.c` remains incomplete and does not yet
-implement the UART1 interrupt or RX ring parser.
 
 ## CAN interface
 
@@ -159,26 +142,7 @@ Byte 1: mirror state
 ```
 
 The BCM sends `0x200#00 00` during locked initialization and on a transition
-to locked. It sends `0x200#01 01` on a transition to unlocked. Frames are sent
-on state changes and at initialization; the driver does not currently transmit
-the frame periodically.
-
-### CAN wiring
-
-```text
-TM4C123 LaunchPad                 CAN transceiver
-PE4 (CAN0RX) ------------------> RX
-PE5 (CAN0TX) ------------------> TX
-GND          ------------------> GND
-3.3 V        ------------------> VCC only if transceiver ratings require 3.3 V
-
-Transceiver CANH/H ---------------- CANH
-Transceiver CANL/L ---------------- CANL
-Terminate both ends of the CAN bus with 120 ohm resistors.
-```
-
-Verify transceiver logic-voltage compatibility and bus termination before
-connecting two nodes.
+to locked. It sends `0x200#01 01` on a transition to unlocked.
 
 ## Hardware configuration
 
@@ -197,15 +161,19 @@ mechanical linkage.
 
 ## Source files
 
-- `App/main.c` initializes hardware and runs the application super-loop.
-- `App/bcm_state.c/.h` implement the locked/unlocked state machine, demo
-  switches, 2-second timeout, LEDs, servo, and CAN outputs.
-- `Drivers/can_driver.c/.h` initialize CAN0 and transmit BCM status frames.
-- `Drivers/bluefruit.c/.h` implement Bluefruit AT/RSSI polling and near/far
-  classification.
-- `Drivers/ble_uart.c/.h` provide UART1 and transport helpers.
-- `Drivers/pwm_servo.c/.h` control the PB6 mirror servo PWM.
-- `Drivers/gpio_leds.c/.h` control the onboard LEDs and demo switches.
+ece5721-project-peps/
+├── App/
+│   ├── main.c             # 50 MHz clock init, DWT cycle counter, SysTick & main super-loop
+│   ├── bcm_state.c        # Central BCM FSM (LOCKED -> PROXIMITY_VERIFY -> UNLOCKED -> TIMEOUT_LOCK)
+│   └── bcm_state.h        # System state definitions and 1000 ms timeout declarations
+├── Drivers/
+│   ├── ble_uart.c / .h    # UART1 polling (PB0/PB1), RSSI parsing, 3-sample moving average & 6 dB hysteresis
+│   ├── can_driver.c / .h  # CAN0 init (PE4/PE5, 500 kbps) & 2-byte state frame TX (ID: 0x200)
+│   ├── pwm_servo.c / .h   # 50 Hz PWM0 control for SG90 side-mirror fold (0°) / unfold (90°)
+│   └── gpio_leds.c / .h   # Port F GPIO control for Red (Locked) and Green (Unlocked) status LEDs
+└── System/
+    ├── tm4c123gh6pm.h     # TI Cortex-M4 register definitions
+    └── startup_TM4C123.s  # Vector table and startup configuration
 
 ## 4. References and Intellectual Contributions
 

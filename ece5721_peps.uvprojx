@@ -340,7 +340,7 @@
               <MiscControls></MiscControls>
               <Define>PART_TM4C123GH6PM,TARGET_IS_TM4C123_RB1</Define>
               <Undefine></Undefine>
-              <IncludePath>..\..\..\..\..\ti\TivaWare_C_Series-2.2.0.295\</IncludePath>
+              <IncludePath>C:\Users\subas\SW-TM4C\TivaWare_C_Series-2.1.4.178</IncludePath>
             </VariousControls>
           </Cads>
           <Aads>

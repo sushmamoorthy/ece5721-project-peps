@@ -8,6 +8,11 @@
  * 		       https://github.com/adafruit/Adafruit_BluefruitLE_nRF51/blob/master/Adafruit_BluefruitLE_UART.cpp;
  *             https://learn.adafruit.com/introducing-the-adafruit-bluefruit-le-uart-friend/standard-at;
  * 
+ * R1 measurement technical references (verification purpose):
+ * Arm Cortex-M4 Technical Reference Manual, DWT register summary:
+ * https://documentation-service.arm.com/static/5f19da2a20b7cf4bc524d99a
+ * Arm CMSIS-Core Cortex-M4 header, DWT and CoreDebug definitions:
+ * https://github.com/ARM-software/CMSIS_5/blob/develop/CMSIS/Core/Include/core_cm4.h
  */
 
 #ifndef BLUEFRUIT_H
@@ -73,5 +78,8 @@ bool Bluefruit_GetRSSI(int32_t *rssiDbm, uint32_t *sampleTimeMs);
  *  @param nowMs Current application time in milliseconds.
  *  @param holdMs Hold-off duration in milliseconds. */
 void Bluefruit_DeferPoll(uint32_t nowMs, uint32_t holdMs);
+
+/* R1 measurement: consume matching, fresh qualification timestamp. */
+bool Bluefruit_TakeQualificationCycle(BluefruitStatus expected, uint32_t *cycle);
 
 #endif // BLUEFRUIT_H
