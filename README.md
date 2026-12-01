@@ -36,9 +36,10 @@ compatible with the LaunchPad.
 
 For wiring and system diagrams, see:
 
-- [Project report](/doc/ECE5721_Project_BLEKey_AdaptiveBCM.docx)
-- [Adaptive BCM system flow](/doc/AdaptiveBCM_System_FlowChart.png)
-- [Hardware architecture](/doc/schematic/peps-ble-bcm-HW-Arch.drawio.pdf)
+- [Project report](/doc/ECE5721_BLEKey_AdaptiveBCM.docx)
+- [Adaptive BCM system flow](/doc/schematic/AdaptiveBCM_System_FlowChart.png)
+- [Hardware architecture](/doc/schematic/ble-proximity-hw-arch-milestone3-final.png)
+- [SW design Flow](/doc/schematic/Software_Design_FlowChart.drawio.png)
 
 ## 3. Environment and Build Configuration
 
@@ -56,9 +57,13 @@ includes the TM4C123 startup/system files and TivaWare driver libraries.
 
 ## Demo videos
 
-Final Demo Video of complete project:
+Final Demo Video of complete project: (https://drive.google.com/file/d/12VfEji72MO_utg9SMe6Wz142BTzGsnCz/view?usp=drive_link)
+Requirement validation demo videos: (R1: https://drive.google.com/file/d/1R7V1YVXRgmtChtjHmSljIix0RVu5aDGn/view?usp=sharing)
+									(R2: https://drive.google.com/file/d/1E2Q1-wFrXLLkD6GKo62gra5CrG4VtPyT/view?usp=sharing)
+									(R3: https://drive.google.com/file/d/1pDNvFSFUUJc_iP0tJFcZWYbiZ8EEHdAh/view?usp=sharing)
+									(R4: https://drive.google.com/file/d/1_yMzfmVnd90iREEj_m1cKw_VJwP22B6L/view?usp=sharing)
 
-Demo videos taken until Milestone 2:
+Intermediate Demo videos:
 - [LED and SERVO Demo Video] (https://drive.google.com/file/d/15v2vDEeWNCRvdJRXYTmpb0gX8tD--dBs/view)
 - [BLE UART Milestone 2 demo video](https://drive.google.com/file/d/16wdreq3HgWIGX5PuflpKapD2RsStNHAp/view?usp=share_link)
 - [CAN demo video] (https://drive.google.com/file/d/1zQXVMlC1f_SCCExTEJCU-SsuCUKhtQFx/view?usp=sharing)
@@ -204,6 +209,12 @@ ece5721-project-peps/
    Tracking for BLE-Enabled PEPS Access Systems," *IEEE Access / ResearchGate*,
    2024.
    Used as conceptual reference for BLE RSSI-based vehicle proximity.
+8. Oakland University, "ECE-5721 Embedded Systems Design Laboratory Manuals & Starter Drivers (UART, SysTick, PWM, BLE, CAN)," Fall 2026.
+9. Arm Cortex-M4 Technical Reference Manual, DWT register summary: 
+   https://documentation-service.arm.com/static/5f19da2a20b7cf4bc524d99a
+10. Arm CMSIS-Core Cortex-M4 header, DWT and CoreDebug definitions: 
+   https://github.com/ARM-software/CMSIS_5/blob/develop/CMSIS/Core/Include/core_cm4.h
+
 
 The repository also includes these local datasheets:
 
