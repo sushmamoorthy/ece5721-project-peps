@@ -1,7 +1,6 @@
 	/* Final Project Files
 	 * Filename: bluefruit.c
 	 * Author: Mrunalini Desai
-	 * Co-Authored: Subashree Anandhavel
 	 * Date: 11/04/2026
 	 *
 	 * Description: Provides functions and definitions for BLUEFRUIT Module.
@@ -58,7 +57,7 @@
 	#define RSSI_AVERAGE_WINDOW 3U
 
 	/* Set to 1 to print additional AT transaction and response traces. */
-	#define BLUEFRUIT_TRACE_ENABLED 0U
+	#define BLUEFRUIT_TRACE_ENABLED 1U
 
 	/* Wait after a failed transaction before retrying. */
 	#define BLUEFRUIT_RECOVERY_DELAY_MS 500UL
