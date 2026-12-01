@@ -14,6 +14,7 @@
 	#include "driverlib/uart.h"
 	#include "ble_uart.h"
 	#include "bluefruit.h"
+	#include "../App/timing_test.h"
 
 	/* Maximum response storage, including the terminating '\0' character. */
 	#define BLUEFRUIT_LINE_CAPACITY 64U
@@ -99,6 +100,8 @@
 	static bool sampleValid = false;
 	static int32_t lastRSSI = 0;
 	static uint32_t lastSampleTimeMs = 0;
+	static bool lastGoodSampleValid = false;
+	static uint32_t lastGoodSampleTimeMs = 0;
 
 	/* Next character to queue for UART1; null means no pending command. */
 	static const char *pendingTX = 0;
@@ -436,6 +439,26 @@
 			return true;
 	}
 
+	/** @brief Return the timestamp of the most recent valid RSSI sample.
+	 *  @param sampleTimeMs Output for the last-good sample timestamp.
+	 *  @return true when a valid RSSI sample has been received. */
+	bool Bluefruit_GetLastGoodSampleTime(uint32_t *sampleTimeMs)
+	{
+			if (sampleTimeMs == 0)
+			{
+					Debug_TX_String("[ERR] Missing sample-time output pointer\r\n");
+					return false;
+			}
+
+			if (!lastGoodSampleValid)
+			{
+					return false;
+			}
+
+			*sampleTimeMs = lastGoodSampleTimeMs;
+			return true;
+	}
+
 	/** @brief Interpret a complete line according to the current transaction phase.
 	 *  @param text Null-terminated response line.
 	 *  @param nowMs Current application time in milliseconds. */
@@ -601,6 +624,8 @@
 									}
 									else
 									{
+											lastGoodSampleTimeMs = lastSampleTimeMs;
+											lastGoodSampleValid = true;
 											Bluefruit_Trace("[RSSI] Sample valid\r\n");
 											Bluefruit_QualifySample(nowMs);
 									}
@@ -717,6 +742,7 @@
 
 							if (nearSampleCount >= RSSI_NEAR_REQUIRED)
 							{
+									TimingTest_Start(TIMING_EVENT_NEAR, lastSampleTimeMs);
 									proximityNear = true;
 									currentStatus = BLUEFRUIT_STATUS_NEAR;
 									nearSampleCount = 0;
@@ -741,6 +767,7 @@
 
 							if (farSampleCount >= RSSI_FAR_REQUIRED)
 							{
+									TimingTest_Start(TIMING_EVENT_FAR, lastSampleTimeMs);
 									proximityNear = false;
 									currentStatus = BLUEFRUIT_STATUS_FAR;
 									farSampleCount = 0;

@@ -264,6 +264,11 @@ void BCM_ProcessState(uint32_t nowMs)
 
     case STATE_UNLOCKED:
         if (!connected) {
+            uint32_t lastGoodSampleTimeMs;
+
+            if (Bluefruit_GetLastGoodSampleTime(&lastGoodSampleTimeMs)) {
+                TimingTest_Start(TIMING_EVENT_LOSS, lastGoodSampleTimeMs);
+            }
             BCM_Lock(); /* Explicit disconnect: no walk-away wait. */
         } else if (near) {
             disconnect_timer_ms = BCM_DISCONNECT_TIMEOUT_MS;

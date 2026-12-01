@@ -65,6 +65,15 @@ bool Bluefruit_IsNear(uint32_t nowMs);
  */
 bool Bluefruit_GetRSSI(int32_t *rssiDbm, uint32_t *sampleTimeMs);
 
+/**
+ * @brief Return the timestamp of the most recent valid RSSI sample.
+ * @param sampleTimeMs Output location for the sample timestamp.
+ * @return true if at least one valid RSSI sample has been received.
+ * @details The timestamp remains available after the sample expires or the
+ *          link disconnects, so loss latency can be measured from last good data.
+ */
+bool Bluefruit_GetLastGoodSampleTime(uint32_t *sampleTimeMs);
+
 /** @brief Delay the next RSSI poll, e.g. while the servo is moving.
  *  @param nowMs Current application time in milliseconds.
  *  @param holdMs Hold-off duration in milliseconds. */
