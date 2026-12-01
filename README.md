@@ -58,10 +58,11 @@ includes the TM4C123 startup/system files and TivaWare driver libraries.
 ## Demo videos
 
 Final Demo Video of complete project: (https://drive.google.com/file/d/12VfEji72MO_utg9SMe6Wz142BTzGsnCz/view?usp=drive_link)
-Requirement validation demo videos: (R1: https://drive.google.com/file/d/1R7V1YVXRgmtChtjHmSljIix0RVu5aDGn/view?usp=sharing)
-									(R2: https://drive.google.com/file/d/1E2Q1-wFrXLLkD6GKo62gra5CrG4VtPyT/view?usp=sharing)
-									(R3: https://drive.google.com/file/d/1pDNvFSFUUJc_iP0tJFcZWYbiZ8EEHdAh/view?usp=sharing)
-									(R4: https://drive.google.com/file/d/1_yMzfmVnd90iREEj_m1cKw_VJwP22B6L/view?usp=sharing)
+Requirement validation demo videos: 
+(R1: https://drive.google.com/file/d/1R7V1YVXRgmtChtjHmSljIix0RVu5aDGn/view?usp=sharing)
+(R2: https://drive.google.com/file/d/1E2Q1-wFrXLLkD6GKo62gra5CrG4VtPyT/view?usp=sharing)
+(R3: https://drive.google.com/file/d/1pDNvFSFUUJc_iP0tJFcZWYbiZ8EEHdAh/view?usp=sharing)
+(R4: https://drive.google.com/file/d/1_yMzfmVnd90iREEj_m1cKw_VJwP22B6L/view?usp=sharing)
 
 Intermediate Demo videos:
 - [LED and SERVO Demo Video] (https://drive.google.com/file/d/15v2vDEeWNCRvdJRXYTmpb0gX8tD--dBs/view)
@@ -167,18 +168,15 @@ mechanical linkage.
 ## Source files
 
 ece5721-project-peps/
-├── App/
-│   ├── main.c             # 50 MHz clock init, DWT cycle counter, SysTick & main super-loop
-│   ├── bcm_state.c        # Central BCM FSM (LOCKED -> PROXIMITY_VERIFY -> UNLOCKED -> TIMEOUT_LOCK)
-│   └── bcm_state.h        # System state definitions and 1000 ms timeout declarations
-├── Drivers/
-│   ├── ble_uart.c / .h    # UART1 polling (PB0/PB1), RSSI parsing, 3-sample moving average & 6 dB hysteresis
-│   ├── can_driver.c / .h  # CAN0 init (PE4/PE5, 500 kbps) & 2-byte state frame TX (ID: 0x200)
-│   ├── pwm_servo.c / .h   # 50 Hz PWM0 control for SG90 side-mirror fold (0°) / unfold (90°)
-│   └── gpio_leds.c / .h   # Port F GPIO control for Red (Locked) and Green (Unlocked) status LEDs
-└── System/
-    ├── tm4c123gh6pm.h     # TI Cortex-M4 register definitions
-    └── startup_TM4C123.s  # Vector table and startup configuration
+- App/main.c             	 # 50 MHz clock init, DWT cycle counter, SysTick & main super-loop
+- App/bcm_state.c            # Central BCM FSM (LOCKED -> PROXIMITY_VERIFY -> UNLOCKED -> TIMEOUT_LOCK)
+- App/bcm_state.h            # System state definitions and 1000 ms timeout declarations
+- Drivers/ble_uart.c / .h    # UART1 polling (PB0/PB1), RSSI parsing, 3-sample moving average & 6 dB hysteresis
+- Drivers/can_driver.c / .h  # CAN0 init (PE4/PE5, 500 kbps) & 2-byte state frame TX (ID: 0x200)
+- Drivers/pwm_servo.c / .h   # 50 Hz PWM0 control for SG90 side-mirror fold (0°) / unfold (90°)
+- Drivers/gpio_leds.c / .h   # Port F GPIO control for Red (Locked) and Green (Unlocked) status LEDs
+- System/tm4c123gh6pm.h      # TI Cortex-M4 register definitions
+- System/startup_TM4C123.s   # Vector table and startup configuration
 
 ## 4. References and Intellectual Contributions
 
