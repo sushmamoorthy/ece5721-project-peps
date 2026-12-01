@@ -1,10 +1,10 @@
 <mxfile host="app.diagrams.net" agent="Copilot">
   <diagram id="peps-overall-flow" name="PEPS Overall Flow">
-    <mxGraphModel dx="2759" dy="1222" grid="1" gridSize="10" guides="1" tooltips="1" connect="1" arrows="1" fold="1" page="1" pageScale="1" pageWidth="1400" pageHeight="1300" math="0" shadow="0">
+    <mxGraphModel dx="2239" dy="1222" grid="1" gridSize="10" guides="1" tooltips="1" connect="1" arrows="1" fold="1" page="1" pageScale="1" pageWidth="1400" pageHeight="1300" math="0" shadow="0">
       <root>
         <mxCell id="0" />
         <mxCell id="1" parent="0" />
-        <mxCell id="title" parent="1" style="text;html=1;align=center;verticalAlign=middle;whiteSpace=wrap;rounded=0;fontSize=22;fontStyle=1;fontColor=#17365D;" value="&lt;div&gt;Smartphone-Authenticated BLE proximity key &amp;amp; Adaptive&amp;nbsp;&lt;span style=&quot;background-color: transparent; color: light-dark(rgb(23, 54, 93), rgb(171, 197, 231));&quot;&gt;BCM&lt;/span&gt;&lt;span style=&quot;background-color: transparent; color: light-dark(rgb(23, 54, 93), rgb(171, 197, 231));&quot;&gt;— Overall Flow&lt;/span&gt;&lt;/div&gt;" vertex="1">
+        <mxCell id="title" parent="1" style="text;html=1;align=center;verticalAlign=middle;whiteSpace=wrap;rounded=0;fontSize=22;fontStyle=1;fontColor=#17365D;" value="BLE Proximity-Based Vehicle Access and Adaptive Body Control Module&amp;nbsp;" vertex="1">
           <mxGeometry height="40" width="1080" x="130" y="20" as="geometry" />
         </mxCell>
         <mxCell id="subtitle" parent="1" style="text;html=1;align=center;verticalAlign=middle;whiteSpace=wrap;rounded=0;fontSize=12;fontColor=#52667A;" value="Classroom prototype flow | BLE/UART input • TM4C123 decision • local actuation • CAN status reporting" vertex="1">
