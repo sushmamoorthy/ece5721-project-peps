@@ -67,6 +67,7 @@ Requirement validation demo videos:
 Intermediate Demo videos:
 - [LED and SERVO Demo Video] (https://drive.google.com/file/d/15v2vDEeWNCRvdJRXYTmpb0gX8tD--dBs/view)
 - [BLE UART Milestone 2 demo video](https://drive.google.com/file/d/16wdreq3HgWIGX5PuflpKapD2RsStNHAp/view?usp=share_link)
+- [BLE_SERVO_LED integration testing] (https://drive.google.com/file/d/1OuBxeY1w4EIKZcDfZhNrZ4v2emikkrYJ/view?usp=drive_link)
 - [CAN demo video] (https://drive.google.com/file/d/1zQXVMlC1f_SCCExTEJCU-SsuCUKhtQFx/view?usp=sharing)
                    (https://drive.google.com/file/d/1epMnrLED0H3RvSHkOQ4uojeEFwHxvPtR/view?usp=sharing)
 
